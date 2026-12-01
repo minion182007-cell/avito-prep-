@@ -153,5 +153,6 @@ func newMux(srv *server) *http.ServeMux {
 	mux.HandleFunc("DELETE /goods/{id}", srv.handleDelete)
 	mux.HandleFunc("PUT /goods/{id}", srv.handleUpdate)
 	mux.HandleFunc("POST /shops/{shopID}/purchase", srv.handlPurchase)
+
 	return mux
 }
