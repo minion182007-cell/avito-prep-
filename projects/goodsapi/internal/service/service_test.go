@@ -83,6 +83,7 @@ func TestUpdate(t *testing.T) {
 				}
 			case tt.wantErr != nil:
 				if !errors.Is(err, tt.wantErr) {
+
 					t.Errorf("err = %v, want %v", err, tt.wantErr)
 				}
 			default:
@@ -96,7 +97,58 @@ func TestUpdate(t *testing.T) {
 		})
 	}
 }
+func TestPyrchase(t *testing.T) {
+	tests := []struct {
+		name     string
+		shopID   int
+		goodID   int
+		quantity int
+		wantErr  error
+		wantMsg  string
+	}{
+		{"ok", 1, 1, 2, nil, ""},
+		{"not enough stock", 1, 1, 10, ErrNotEnoughStock, ""},
+		{"not found", 1, 99, 1, ErrNotFound, ""},
+		{"zero quantity", 1, 1, 0, nil, "quantity must be positive"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			fs := store.NewFakeStore(
+				model.Good{ID: 1, Name: "Phone", Price: 100})
+			fs.AddShop(model.Shop{ID: 1, Name: "Shop"})
+			fs.SetStock(1, 1, 5)
 
+			svc := New(fs)
+			err := svc.Purchase(
+				context.Background(), tt.shopID, tt.goodID, tt.quantity)
+			switch {
+			case tt.wantMsg != "":
+				msg, ok := validationMsg(err)
+				if !ok {
+					t.Fatalf("want ValidationError, got %v", err)
+				}
+				if msg != tt.wantMsg {
+					t.Errorf("msg = %q, want %q", msg, tt.wantMsg)
+				}
+
+			case tt.wantErr != nil:
+				if !errors.Is(err, tt.wantErr) {
+					t.Errorf("err = %v, want %v", err, tt.wantErr)
+				}
+			default:
+				if err != nil {
+					t.Fatalf("unexpected error: %v", err)
+				}
+				if tt.name == "ok" {
+					got := fs.GetStock(tt.shopID, tt.goodID)
+					if got != 3 {
+						t.Errorf("stock = %d, want 3", got)
+					}
+				}
+			}
+		})
+	}
+}
 func TestGetNotFound(t *testing.T) {
 	svc := New(store.NewFakeStore(model.Good{ID: 1, Name: "Phone", Price: 100}))
 	if _, err := svc.Get(context.Background(), 99); !errors.Is(err, ErrNotFound) {

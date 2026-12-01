@@ -8,6 +8,7 @@ import (
 )
 
 var ErrNotFound = errors.New("good not found")
+var ErrNotEnoughStock = errors.New("not enough stock")
 
 // getGood возвращает ErrNotFound
 type GoodStore interface {

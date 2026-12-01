@@ -8,6 +8,7 @@ import (
 )
 
 var ErrNotFound = store.ErrNotFound
+var ErrNotEnoughStock = store.ErrNotEnoughStock
 
 type ValidationError struct {
 	Msg string
@@ -31,7 +32,18 @@ func validate(in model.CreateGoodInput) error {
 	}
 	return nil
 }
-
+func (s *Service) Purchase(ctx context.Context, shopID int, goodID int, quantity int) error {
+	if shopID <= 0 {
+		return &ValidationError{Msg: "shop id must be positive"}
+	}
+	if goodID <= 0 {
+		return &ValidationError{Msg: "good id must be positive"}
+	}
+	if quantity <= 0 {
+		return &ValidationError{Msg: "quantity must be positive"}
+	}
+	return s.store.PurchaseGood(ctx, shopID, goodID, quantity)
+}
 func (s *Service) Create(ctx context.Context, in model.CreateGoodInput) (model.Good, error) {
 	if err := validate(in); err != nil {
 		return model.Good{}, err

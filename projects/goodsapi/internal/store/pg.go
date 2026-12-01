@@ -30,7 +30,7 @@ func (s *PgStore) PurchaseGood(ctx context.Context, idShop int, idGood int, coun
 		return fmt.Errorf("chek stock: %w", err)
 	}
 	if curentcount < count {
-		return errors.New("not enough stock")
+		return ErrNotEnoughStock
 	}
 	_, err = tx.ExecContext(ctx, "UPDATE Good_Shop SET count=count-$1 where id_good=$2 AND id_shop=$3", count, idGood, idShop)
 	if err != nil {

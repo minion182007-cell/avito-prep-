@@ -41,7 +41,36 @@ func TestHandlersFake(t *testing.T) {
 		{"put not found", store.NewFakeStore(model.Good{ID: 1, Name: "Phone", Price: 100}), http.MethodPut, "/goods/99", `{"name":"iPhone","price":200}`, http.StatusNotFound, ""},
 		{"delete success", store.NewFakeStore(model.Good{ID: 1, Name: "Phone", Price: 100}), http.MethodDelete, "/goods/1", "", http.StatusNoContent, ""},
 		{"delete not found", store.NewFakeStore(model.Good{ID: 1, Name: "Phone", Price: 100}), http.MethodDelete, "/goods/99", "", http.StatusNotFound, ""},
+		{"purchase success", func() store.GoodStore {
+			fs := store.NewFakeStore(
+				model.Good{ID: 1, Name: "Phone", Price: 100},
+			)
+			fs.AddShop(model.Shop{ID: 1, Name: "Shop"})
+			fs.SetStock(1, 1, 5)
+			return fs
+		}(), http.MethodPost, "/shops/1/purchase",
+			`{"good_id":1,"quantity":2}`, http.StatusNoContent, ""},
+		{"purchase stock", func() store.GoodStore {
+			fs := store.NewFakeStore(
+				model.Good{ID: 1, Name: "Phone", Price: 100},
+			)
+			fs.AddShop(model.Shop{ID: 1, Name: "Shop"})
+			fs.SetStock(1, 1, 1)
+			return fs
+		}(), http.MethodPost, "/shops/1/purchase",
+			`{"good_id":1,"quantity":2}`, http.StatusConflict, ""},
 
+		{"purchase not found", store.NewFakeStore(),
+			http.MethodPost, "/shops/1/purchase",
+			`{"good_id":1,"quantity":2}`, http.StatusNotFound, ""},
+
+		{"purchase bad quantity", func() store.GoodStore {
+			fs := store.NewFakeStore(model.Good{ID: 1, Name: "Phone", Price: 100})
+			fs.AddShop(model.Shop{ID: 1, Name: "Shop"})
+			fs.SetStock(1, 1, 5)
+			return fs
+		}(), http.MethodPost, "/shops/1/purchase",
+			`{"good_id":1,"quantity":0}`, http.StatusBadRequest, ""},
 		// --- сломанное хранилище → 500 ---
 		{"put 500", &store.ErrStore{}, http.MethodPut, "/goods/1", `{"name":"iPhone","price":200}`, http.StatusInternalServerError, ""},
 		{"delete 500", &store.ErrStore{}, http.MethodDelete, "/goods/1", "", http.StatusInternalServerError, ""},
@@ -51,10 +80,15 @@ func TestHandlersFake(t *testing.T) {
 			http.MethodGet, "/goods", "", http.StatusInternalServerError, ""},
 		{"create 500", &store.ErrStore{},
 			http.MethodPost, "/goods", `{"name":"Mouse","price":50}`, http.StatusInternalServerError, ""},
+		{"purchase 500", &store.ErrStore{},
+			http.MethodPost, "/shops/1/purchase",
+			`{"good_id":1,"quantity":2}`,
+			http.StatusInternalServerError, ""},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+
 			mux := NewHandler(tt.store)
 			rec := httptest.NewRecorder()
 			req := httptest.NewRequest(tt.method, tt.path, strings.NewReader(tt.body))

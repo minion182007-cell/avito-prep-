@@ -19,8 +19,12 @@ type GoodService interface {
 	Get(ctx context.Context, id int) (model.Good, error)
 	List(ctx context.Context) ([]model.Good, error)
 	Delete(ctx context.Context, id int) error
+	Purchase(ctx context.Context, idShop int, idGood int, count int) error
 }
-
+type PurchaseInput struct {
+	GoodID   int `json:"good_id"`
+	Quantity int `json:"quantity"`
+}
 type server struct {
 	svc GoodService
 }
@@ -33,6 +37,8 @@ func writeError(w http.ResponseWriter, op string, err error) {
 		http.Error(w, ve.Msg, http.StatusBadRequest) // 400
 	case errors.Is(err, service.ErrNotFound):
 		http.Error(w, "good not found", http.StatusNotFound) // 404
+	case errors.Is(err, service.ErrNotEnoughStock):
+		http.Error(w, "not enough stock", http.StatusConflict)
 	default:
 		log.Println(op+":", err)
 		http.Error(w, "internal error", http.StatusInternalServerError) // 500
@@ -51,7 +57,23 @@ func (s *server) handleDelete(w http.ResponseWriter, r *http.Request) {
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
-
+func (s *server) handlPurchase(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.Atoi(r.PathValue("shopID"))
+	if err != nil {
+		http.Error(w, "id must be a number", http.StatusBadRequest)
+		return
+	}
+	var in PurchaseInput
+	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+		http.Error(w, "invalid json", http.StatusBadRequest)
+		return
+	}
+	if err := s.svc.Purchase(r.Context(), id, in.GoodID, in.Quantity); err != nil {
+		writeError(w, "purchase good", err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
 func (s *server) handleUpdate(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.Atoi(r.PathValue("id"))
 	if err != nil {
@@ -130,5 +152,6 @@ func newMux(srv *server) *http.ServeMux {
 	mux.HandleFunc("POST /goods", srv.handleCreate)
 	mux.HandleFunc("DELETE /goods/{id}", srv.handleDelete)
 	mux.HandleFunc("PUT /goods/{id}", srv.handleUpdate)
+	mux.HandleFunc("POST /shops/{shopID}/purchase", srv.handlPurchase)
 	return mux
 }
